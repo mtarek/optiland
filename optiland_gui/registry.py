@@ -73,6 +73,11 @@ ANALYSIS_REGISTRY: list[tuple[str, str, str]] = [
     ("Aberrations", "Field Curvature", "optiland.analysis.FieldCurvature"),
     ("Aberrations", "Seidel Diagram", "optiland.analysis.SeidelDiagram"),
     (
+        "Aberrations",
+        "Seidel + Chromatic Diagram",
+        "optiland_gui.analyses.SeidelChromaticDiagram",
+    ),
+    (
         "Chromatic",
         "Chromatic Focal Shift",
         "optiland.analysis.ChromaticFocalShift",

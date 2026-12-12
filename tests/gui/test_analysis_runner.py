@@ -101,7 +101,7 @@ def test_removed_queued_page_cannot_run(connector, qapp):
 
 def test_registry_and_workload_validation_before_snapshot(connector):
     runner = connector._analysis_runner
-    assert len(runner.get_analysis_registry()) == 26
+    assert len(runner.get_analysis_registry()) == 27
     with patch(
         "optiland_gui.services.analysis_runner.OpticSnapshot.capture"
     ) as capture:
