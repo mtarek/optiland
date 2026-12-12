@@ -151,3 +151,53 @@ def test_unsupported_plot_payload_fails_instead_of_silently_dropping_content(
         ax.imshow([[1, 2], [3, 4]], norm=BoundaryNorm([0, 2, 4], 2))
     with pytest.raises(ValueError, match="2D projections|Unsupported analysis"):
         capture_analysis_plot(original)
+
+
+def test_bar_chart_keeps_category_labels_and_bar_legend():
+    original = figure_with_canvas()
+    ax = original.subplots()
+    ax.bar([0, 1, 2], [1.0, -0.5, 0.25], 0.4, color="C0", label="SI Spherical")
+    ax.set_xticks([0, 1, 2])
+    ax.set_xticklabels(["1", "2", "Sum"])
+    ax.legend()
+
+    prepared = capture_analysis_plot(original)
+    restored = figure_with_canvas()
+    draw_analysis_plot(restored, prepared, "dark")
+    restored.canvas.draw()
+
+    restored_ax = restored.axes[0]
+    np.testing.assert_allclose(restored_ax.get_xticks(), [0, 1, 2])
+    assert [t.get_text() for t in restored_ax.get_xticklabels()] == ["1", "2", "Sum"]
+    legend = restored_ax.get_legend()
+    assert [t.get_text() for t in legend.get_texts()] == ["SI Spherical"]
+    assert len(restored_ax.patches) == 3
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Seidel Diagram",
+        "Chromatic Focal Shift",
+        "Lateral Color",
+        "Longitudinal Aberration",
+    ],
+)
+def test_aberration_analyses_prepare_embedded_plots(name):
+    import threading
+
+    from optiland.samples.objectives import CookeTriplet
+    from optiland_gui.services.analysis_worker import _prepare_analysis
+    from optiland_gui.services.job_records import OpticSnapshot
+
+    result = _prepare_analysis(
+        OpticSnapshot.capture(CookeTriplet()),
+        {"name": name, "constructor_args": {}, "view_args": {}, "theme": "dark"},
+        lambda *args, **kwargs: None,
+        threading.Event(),
+    )
+
+    restored = figure_with_canvas()
+    draw_analysis_plot(restored, result["plot"], "dark")
+    restored.canvas.draw()
+    assert restored.axes

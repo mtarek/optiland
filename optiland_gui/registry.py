@@ -71,6 +71,18 @@ ANALYSIS_REGISTRY: list[tuple[str, str, str]] = [
         "optiland.analysis.FieldIncidentAngleVsHeight",
     ),
     ("Aberrations", "Field Curvature", "optiland.analysis.FieldCurvature"),
+    ("Aberrations", "Seidel Diagram", "optiland.analysis.SeidelDiagram"),
+    (
+        "Chromatic",
+        "Chromatic Focal Shift",
+        "optiland.analysis.ChromaticFocalShift",
+    ),
+    ("Chromatic", "Lateral Color", "optiland.analysis.LateralColor"),
+    (
+        "Chromatic",
+        "Longitudinal Aberration",
+        "optiland.analysis.LongitudinalAberration",
+    ),
     # ------------------------------------------------------------------ #
     # Distortion                                                           #
     # ------------------------------------------------------------------ #

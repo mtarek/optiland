@@ -13,11 +13,13 @@ import numpy as np
 from matplotlib import colors
 from matplotlib.axes import Axes
 from matplotlib.collections import LineCollection, PathCollection, QuadMesh
+from matplotlib.container import BarContainer
 from matplotlib.gridspec import GridSpec
 from matplotlib.legend import Legend
 from matplotlib.lines import Line2D
-from matplotlib.patches import PathPatch
+from matplotlib.patches import PathPatch, Rectangle
 from matplotlib.path import Path
+from matplotlib.ticker import FixedLocator
 
 if TYPE_CHECKING:
     from matplotlib.artist import Artist
@@ -67,7 +69,9 @@ def _normalization(artist: ColorizingArtist) -> dict:
     }
 
 
-def _legend(legend: Legend | None, transform: Transform) -> dict | None:
+def _legend(
+    legend: Legend | None, transform: Transform, bar_labels: frozenset = frozenset()
+) -> dict | None:
     if legend is None:
         return None
     handles = []
@@ -83,6 +87,14 @@ def _legend(legend: Legend | None, transform: Transform) -> dict | None:
             )
         elif isinstance(handle, PathCollection):
             style.update(color=handle.get_facecolors()[0], marker="o", linestyle="None")
+        elif isinstance(handle, Rectangle) and label.get_text() in bar_labels:
+            # Bar-chart keys are drawn back as square markers.
+            style.update(
+                color=handle.get_facecolor(),
+                marker="s",
+                markersize=8.0,
+                linestyle="None",
+            )
         else:
             raise ValueError(f"Unsupported analysis legend: {type(handle).__name__}")
         handles.append(style)
@@ -94,6 +106,17 @@ def _legend(legend: Legend | None, transform: Transform) -> dict | None:
         "ncols": legend._ncols,
         "title": legend.get_title().get_text(),
     }
+
+
+def _fixed_ticks(ax: Axes) -> tuple[list, list] | None:
+    """Return explicitly placed x ticks and their labels (e.g. bar groups)."""
+    if not isinstance(ax.xaxis.get_major_locator(), FixedLocator):
+        return None
+    ticks = ax.get_xticks()
+    labels = [label.get_text() for label in ax.get_xticklabels()]
+    if len(labels) != len(ticks):
+        return None
+    return [float(t) for t in ticks], labels
 
 
 def _subplot_grid(figure: Figure, legends: list) -> dict | None:
@@ -192,8 +215,15 @@ def capture_analysis_plot(figure: Figure) -> dict:
             "collections": [],
             "images": [],
             "texts": [_text(t, ax.transAxes) for t in ax.texts],
-            "legend": _legend(ax.get_legend(), ax.transAxes),
+            "legend": _legend(
+                ax.get_legend(),
+                ax.transAxes,
+                frozenset(
+                    c.get_label() for c in ax.containers if isinstance(c, BarContainer)
+                ),
+            ),
             "colorbar": hasattr(ax, "_colorbar"),
+            "xticks": _fixed_ticks(ax),
         }
         for line in ax.lines:
             if not line.get_visible():
@@ -402,6 +432,9 @@ def draw_analysis_plot(figure: Figure, prepared: dict, theme: str = "dark") -> N
             xlabel=data["xlabel"],
             ylabel=data["ylabel"],
         )
+        if data.get("xticks"):
+            positions, labels = data["xticks"]
+            ax.set_xticks(positions, labels)
         ax.tick_params(colors=foreground)
         ax.xaxis.label.set_color(foreground)
         ax.yaxis.label.set_color(foreground)

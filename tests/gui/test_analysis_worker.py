@@ -55,6 +55,9 @@ def test_every_registry_family_prepares_owned_numeric_plots(
     name, use_defaults, minimal_optic
 ):
     minimal_optic.fields.add(y=1.0)
+    if name == "Chromatic Focal Shift":
+        # A focal-shift curve needs a spectral range, not one wavelength.
+        minimal_optic.wavelengths.add(0.65)
     minimal_optic.updater.update()
     original = pickle.dumps(minimal_optic.to_dict(), protocol=5)
     result = prepare_analysis(
