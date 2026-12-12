@@ -654,7 +654,10 @@ class LensEditor(QWidget):
 
             # Determine if the cell should be editable
             num_surfaces = self.connector.get_surface_count()
-            is_obj_or_img = row == 0 or row == num_surfaces - 1
+            # Object-row cells stay editable: finite-conjugate systems need the
+            # object distance, medium (immersion), and a curved or apertured
+            # object surface.
+            is_image = row == num_surfaces - 1
             is_non_editable_header = header in [
                 "Radius",
                 "Thickness",
@@ -664,7 +667,7 @@ class LensEditor(QWidget):
             ]
             is_last_thickness = row == num_surfaces - 1 and header == "Thickness"
 
-            if (is_obj_or_img and is_non_editable_header) or is_last_thickness:
+            if (is_image and is_non_editable_header) or is_last_thickness:
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
 
             # Highlight cells that are registered optimization variables

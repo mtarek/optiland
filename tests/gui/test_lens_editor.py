@@ -127,3 +127,87 @@ class TestLensEditorVariableHighlighting:
         assert isinstance(widget, SurfaceTypeWidget)
         # isHidden() checks the widget's own flag — no need for parent to be shown
         assert not widget._var_badge.isHidden()
+
+
+class TestObjectRowEditability:
+    def _flags(self, editor, row, col):
+        from PySide6.QtCore import Qt
+
+        item = editor.tableWidget.item(row, col)
+        return bool(item.flags() & Qt.ItemFlag.ItemIsEditable)
+
+    def test_object_row_cells_are_editable(self, qapp, mock_connector):
+        from optiland_gui.lens_editor import LensEditor
+
+        editor = LensEditor(mock_connector)
+        editor.load_data()
+
+        c = mock_connector
+        for col in (
+            c.COL_RADIUS,
+            c.COL_THICKNESS,
+            c.COL_MATERIAL,
+            c.COL_CONIC,
+            c.COL_SEMI_DIAMETER,
+        ):
+            assert self._flags(editor, 0, col)
+
+    def test_image_row_cells_stay_locked(self, qapp, mock_connector):
+        from optiland_gui.lens_editor import LensEditor
+
+        editor = LensEditor(mock_connector)
+        editor.load_data()
+
+        c = mock_connector
+        for col in (
+            c.COL_RADIUS,
+            c.COL_THICKNESS,
+            c.COL_MATERIAL,
+            c.COL_CONIC,
+            c.COL_SEMI_DIAMETER,
+        ):
+            assert not self._flags(editor, 3, col)
+
+
+def test_object_distance_edit_round_trips_through_connector(highlighting_connector):
+    import math
+
+    c = highlighting_connector
+    optic = c.get_optic()
+
+    c.set_surface_data(0, c.COL_THICKNESS, "120")
+    assert float(optic.surfaces[0].thickness) == pytest.approx(120.0)
+    assert float(optic.surfaces.get_thickness(0)[0]) == pytest.approx(120.0)
+
+    c.set_surface_data(0, c.COL_THICKNESS, "inf")
+    assert math.isinf(float(optic.surfaces[0].thickness))
+
+
+def test_object_space_medium_edit_feeds_object_na(highlighting_connector):
+    c = highlighting_connector
+    optic = c.get_optic()
+    c.set_surface_data(0, c.COL_THICKNESS, "40")
+    optic.set_aperture("objectNA", 0.1)
+    epd_air = float(optic.paraxial.EPD())
+
+    c.set_surface_data(0, c.COL_MATERIAL, "1.33")
+
+    wavelength = optic.primary_wavelength
+    assert float(optic.surfaces[1].material_pre.n(wavelength)) == pytest.approx(1.33)
+    # NA = n sin(theta): a denser object medium means a smaller marginal angle.
+    assert float(optic.paraxial.EPD()) < epd_air
+
+
+def test_object_surface_shape_edits_reach_the_optic(highlighting_connector):
+    c = highlighting_connector
+    optic = c.get_optic()
+    c.set_surface_data(0, c.COL_THICKNESS, "200")
+
+    c.set_surface_data(0, c.COL_RADIUS, "-100")
+    c.set_surface_data(0, c.COL_CONIC, "-0.5")
+    c.set_surface_data(0, c.COL_SEMI_DIAMETER, "30")
+
+    geometry = optic.surfaces[0].geometry
+    assert float(geometry.radius) == pytest.approx(-100.0)
+    assert float(geometry.k) == pytest.approx(-0.5)
+    assert c.get_surface_data(0, c.COL_SEMI_DIAMETER) == "30.0000"
