@@ -143,14 +143,10 @@ class TestObjectRowEditability:
         editor.load_data()
 
         c = mock_connector
-        for col in (
-            c.COL_RADIUS,
-            c.COL_THICKNESS,
-            c.COL_MATERIAL,
-            c.COL_CONIC,
-            c.COL_SEMI_DIAMETER,
-        ):
+        for col in (c.COL_RADIUS, c.COL_THICKNESS, c.COL_MATERIAL, c.COL_CONIC):
             assert self._flags(editor, 0, col)
+        # ObjectSurface does not serialize an aperture, so this stays locked.
+        assert not self._flags(editor, 0, c.COL_SEMI_DIAMETER)
 
     def test_image_row_cells_stay_locked(self, qapp, mock_connector):
         from optiland_gui.lens_editor import LensEditor
@@ -205,9 +201,27 @@ def test_object_surface_shape_edits_reach_the_optic(highlighting_connector):
 
     c.set_surface_data(0, c.COL_RADIUS, "-100")
     c.set_surface_data(0, c.COL_CONIC, "-0.5")
-    c.set_surface_data(0, c.COL_SEMI_DIAMETER, "30")
 
     geometry = optic.surfaces[0].geometry
     assert float(geometry.radius) == pytest.approx(-100.0)
     assert float(geometry.k) == pytest.approx(-0.5)
-    assert c.get_surface_data(0, c.COL_SEMI_DIAMETER) == "30.0000"
+
+
+def test_edited_object_row_survives_layout_snapshot(highlighting_connector):
+    import threading
+
+    from optiland_gui.services.job_records import OpticSnapshot
+    from optiland_gui.services.layout_tasks import prepare_2d
+
+    c = highlighting_connector
+    c.set_surface_data(0, c.COL_THICKNESS, "200")
+    c.set_surface_data(0, c.COL_MATERIAL, "1.33")
+    c.set_surface_data(0, c.COL_RADIUS, "-100")
+    c.set_surface_data(0, c.COL_CONIC, "-0.5")
+
+    prepare_2d(
+        OpticSnapshot.capture(c.get_optic()),
+        {"num_rays": 3, "distribution": "line_y"},
+        lambda *args: None,
+        threading.Event(),
+    )
